@@ -1,3 +1,7 @@
+import folium
+from streamlit_folium import st_folium
+from geopy.geocoders import Nominatim
+from geopy.extra.rate_limiter import RateLimiter
 import streamlit as st
 import sqlite3
 import base64
@@ -393,6 +397,194 @@ if result and st.session_state.get("last_scan_user") == username:
         else:
             st.warning("Бұл сканерлеуге бонус бұрын берілген.")
 
+# ---------------- ECO MAP ALMATY ----------------
+
+st.header("🗺️ Eco Map Almaty")
+st.write("Алматыдағы қалдық қабылдау орындарын табыңыз.")
+
+RECYCLING_POINTS = [
+    {
+        "name": "АлатауЭкоВтор — Байзакова",
+        "address": "Байзакова 73/1",
+        "materials": ["Пластик", "Қағаз", "Шыны", "Металл",
+                      "Батареялар", "Электроника", "Тетрапак"],
+        "note": "Кең көлемдегі сұрыпталатын қалдықтар қабылданады."
+    },
+    {
+        "name": "АлатауЭкоВтор — Нуркент",
+        "address": "Нуркент 7/1",
+        "materials": ["Пластик", "Қағаз", "Батареялар", "Электроника"],
+        "note": "Алатау ауданындағы қабылдау пункті."
+    },
+    {
+        "name": "АлатауЭкоВтор — Розыбакиева",
+        "address": "Розыбакиева 247/3",
+        "materials": ["Пластик", "Қағаз", "Батареялар", "Электроника"],
+        "note": "Бостандық ауданындағы қабылдау пункті."
+    },
+    {
+        "name": "КазМакТрейд",
+        "address": "Ырысты 15а",
+        "materials": ["Пластик", "Қағаз"],
+        "note": "Макулатура мен пластик қабылдайды."
+    },
+    {
+        "name": "Voltman — Абая",
+        "address": "Абая 138/2",
+        "materials": ["Аккумуляторлар"],
+        "note": "Автомобиль аккумуляторлары. Үй батарейкаларын қабылдайтынын алдын ала нақтылаңыз."
+    },
+    {
+        "name": "ПромТехноРесурсKZ",
+        "address": "Сейфуллина 284",
+        "materials": ["Электроника", "Қауіпті қалдықтар"],
+        "note": "Электроника мен арнайы қалдықтарды алдын ала өтініммен қабылдайды."
+    }
+]
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def get_points_with_coordinates():
+    geolocator = Nominatim(
+        user_agent="aiecostation_almaty_student_project"
+    )
+    geocode = RateLimiter(
+        geolocator.geocode,
+        min_delay_seconds=1.1,
+        swallow_exceptions=True
+    )
+
+    result_points = []
+
+    for point in RECYCLING_POINTS:
+        query = f"{point['address']}, Almaty, Kazakhstan"
+        location = geocode(query, timeout=10)
+
+        new_point = point.copy()
+
+        if location:
+            new_point["lat"] = location.latitude
+            new_point["lon"] = location.longitude
+            result_points.append(new_point)
+
+    return result_points
+
+
+# AI анықтаған материалды автоматты таңдау
+ai_material = ""
+if result:
+    ai_material = str(result.get("material", "")).lower()
+
+ai_filter = "Барлығы"
+
+if any(word in ai_material for word in ["пласт", "plastic"]):
+    ai_filter = "Пластик"
+elif any(word in ai_material for word in ["қағаз", "бумага", "paper", "cardboard"]):
+    ai_filter = "Қағаз"
+elif any(word in ai_material for word in ["шыны", "стекло", "glass"]):
+    ai_filter = "Шыны"
+elif any(word in ai_material for word in ["металл", "metal", "алюмин"]):
+    ai_filter = "Металл"
+elif any(word in ai_material for word in ["батар", "battery"]):
+    ai_filter = "Батареялар"
+elif any(word in ai_material for word in ["электро", "electronic"]):
+    ai_filter = "Электроника"
+
+material_options = [
+    "Барлығы", "Пластик", "Қағаз", "Шыны",
+    "Металл", "Батареялар", "Аккумуляторлар",
+    "Электроника", "Қауіпті қалдықтар", "Тетрапак"
+]
+
+default_index = (
+    material_options.index(ai_filter)
+    if ai_filter in material_options else 0
+)
+
+selected_material = st.selectbox(
+    "♻️ Қандай қалдық тапсырасыз?",
+    material_options,
+    index=default_index
+)
+
+if result and ai_filter != "Барлығы":
+    st.info(
+        f"AI анықтаған материал: {result.get('material', '')}. "
+        f"Сүзгі автоматты түрде «{ai_filter}» болып таңдалды."
+    )
+
+with st.spinner("Алматыдағы пункттердің координаттары анықталуда..."):
+    try:
+        points = get_points_with_coordinates()
+    except Exception:
+        points = []
+
+if not points:
+    st.warning(
+        "Карта координаттарын жүктеу мүмкін болмады. "
+        "Интернет байланысын тексеріп, кейін қайталап көріңіз."
+    )
+else:
+    filtered_points = [
+        point for point in points
+        if selected_material == "Барлығы"
+        or selected_material in point["materials"]
+    ]
+
+    eco_map = folium.Map(
+        location=[43.2389, 76.8897],
+        zoom_start=11,
+        control_scale=True
+    )
+
+    for point in filtered_points:
+        popup_text = (
+            f"<b>{point['name']}</b><br>"
+            f"{point['address']}, Алматы<br>"
+            f"Қабылдайды: {', '.join(point['materials'])}<br>"
+            f"{point['note']}"
+        )
+
+        folium.Marker(
+            location=[point["lat"], point["lon"]],
+            tooltip=point["name"],
+            popup=folium.Popup(popup_text, max_width=320),
+            icon=folium.Icon(
+                color="green",
+                icon="recycle",
+                prefix="fa"
+            )
+        ).add_to(eco_map)
+
+    st.metric("Көрсетілген қабылдау орындары", len(filtered_points))
+
+    st_folium(
+        eco_map,
+        width=1100,
+        height=550,
+        returned_objects=[]
+    )
+
+    st.subheader("📍 Қабылдау орындарының тізімі")
+
+    for point in filtered_points:
+        with st.expander(point["name"]):
+            st.write("**Мекенжайы:**", point["address"])
+            st.write("**Қабылдайды:**", ", ".join(point["materials"]))
+            st.write(point["note"])
+
+            map_link = (
+                "https://www.google.com/maps/search/?api=1&query="
+                + point["address"].replace(" ", "+")
+                + "+Almaty"
+            )
+            st.markdown(f"[Картадан ашу ↗]({map_link})")
+
+st.caption(
+    "Дереккөз: ECO.ALM. Мекенжайлар мен қабылдау шарттарын "
+    "бармас бұрын нақтылап алыңыз."
+)
+st.markdown("[ECO.ALM — Алматының қабылдау орындары](https://ecoalm.com/map)")
 # ---------------- COUPON STORE ----------------
 
 st.header("🎟️ " + t["coupons"])
