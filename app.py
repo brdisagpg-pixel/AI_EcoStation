@@ -17,7 +17,132 @@ st.set_page_config(
     page_icon="♻️",
     layout="wide"
 )
+st.markdown("""
+<style>
+[data-testid="stAppViewContainer"] {
+    background: #edf1e8 !important;
+}
 
+[data-testid="stMain"],
+[data-testid="stHeader"] {
+    background: transparent !important;
+}
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 1180px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
+.stApp,
+.stApp p,
+.stApp label,
+[data-testid="stMarkdownContainer"] {
+    color: #293d32 !important;
+}
+
+h1, h2, h3 {
+    color: #244c3b !important;
+}
+
+.eco-hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 320px;
+    padding: 42px 48px 28px;
+    margin: 12px 0 30px;
+    border-left: 7px solid #cb795f;
+    border-radius: 8px 42px 8px 42px;
+    color: #fffdf7;
+    background: linear-gradient(120deg, #315b49, #547965);
+    box-shadow: 0 16px 38px rgba(39, 63, 48, .16);
+}
+
+.eco-hero::after {
+    content: "01";
+    position: absolute;
+    right: 7%;
+    top: 10px;
+    color: rgba(239, 241, 216, .14);
+    font-size: 190px;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.eco-kicker,
+.eco-title,
+.eco-subtitle,
+.eco-footer {
+    position: relative;
+    z-index: 1;
+}
+
+.eco-kicker {
+    color: #f2c4a7;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
+}
+
+.eco-title {
+    max-width: 720px;
+    margin: 34px 0 14px;
+    color: #fffdf7;
+    font-size: clamp(38px, 6vw, 68px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -2px;
+}
+
+.eco-title span {
+    color: #f2c4a7;
+}
+
+.eco-subtitle {
+    max-width: 540px;
+    color: #f1f3e9;
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+.eco-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 34px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, .25);
+    color: #e1e9dc;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.stButton > button {
+    border: 0;
+    border-radius: 10px 22px 10px 22px;
+    background: #cb795f;
+    color: white;
+    font-weight: 700;
+}
+
+.stButton > button:hover {
+    background: #b9634a;
+    color: white;
+}
+
+[data-testid="stMetric"] {
+    padding: 18px;
+    border: 1px solid #d6dfd2;
+    border-radius: 10px 24px 10px 24px;
+    background: #faf9f3;
+    box-shadow: 0 6px 18px rgba(39, 63, 48, .07);
+}
+
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+</style>
+""", unsafe_allow_html=True)
 DB = "ecostation.db"
 
 # ---------------- DATABASE ----------------
@@ -396,79 +521,201 @@ if result and st.session_state.get("last_scan_user") == username:
             st.success("Demo: +10 Eco Points!")
         else:
             st.warning("Бұл сканерлеуге бонус бұрын берілген.")
+# ---------- Таза: эко-чат ----------
+    st.markdown("## 🐾 Таза — эко-көмекші")
+    st.caption("Қалдық туралы сұраңыз — Таза сұрыптау жолын көрсетеді!")
 
+    st.session_state.setdefault(
+        "taza_messages",
+        [{"role": "assistant", "content": "Сәлем! Мен Тазамын 🐾 Қандай қалдықты сұрыптаймыз?"}]
+    )
+    st.session_state.setdefault("taza_quest_done", False)
+
+    def taza_reply(question):
+        text = question.lower()
+
+        if any(word in text for word in ["пластик", "пэт", "бутылка", "бөтелке"]):
+            return "Пластик бөтелкені босатып, шайып, мүмкін болса қақпағын бөлек тапсырыңыз ♻️"
+        elif any(word in text for word in ["қағаз", "бумага", "картон", "дәптер"]):
+            return "Қағаз бен картон құрғақ әрі таза болуы керек. Оларды қағаз қабылдау орнына өткізіңіз 📄"
+        elif any(word in text for word in ["шыны", "стекло", "банка"]):
+            return "Шыны ыдысты шайып, сындырмай тапсырыңыз. Қабылдау шартын картадан тексеріңіз 🫙"
+        elif any(word in text for word in ["батарея", "батарейка", "аккумулятор"]):
+            return "Батареяны жалпы қоқысқа тастамаңыз — арнайы қабылдау орнына өткізіңіз 🔋"
+        elif any(word in text for word in ["қайда", "карта", "орын", "тапсырам"]):
+            return "Карта бөлімінен қаланы таңдап, жақын қабылдау орнын қараңыз 🗺️"
+        else:
+            return "Заттың атауын жазыңыз немесе суретін AI Scanner арқылы тексеріңіз 📸"
+
+    st.markdown("**Жылдам сұрақтар:**")
+    col1, col2, col3 = st.columns(3)
+
+    quick_questions = [
+        (col1, "🧴 Пластик", "Пластик бөтелкені қайда тапсырамын?"),
+        (col2, "📄 Қағаз", "Қағазды қалай сұрыптаймын?"),
+        (col3, "🔋 Батарея", "Батареяны қайда тапсырамын?"),
+    ]
+
+    for i, (column, label, question) in enumerate(quick_questions):
+        if column.button(label, key=f"taza_quick_{i}"):
+            st.session_state.taza_messages.append(
+                {"role": "user", "content": question}
+            )
+            st.session_state.taza_messages.append(
+                {"role": "assistant", "content": taza_reply(question)}
+            )
+            st.rerun()
+
+    for message in st.session_state.taza_messages:
+        with st.chat_message(message["role"]):
+            st.write(message["content"])
+
+    user_question = st.chat_input("Қандай қалдық туралы білгіңіз келеді?")
+
+    if user_question:
+        st.session_state.taza_messages.append(
+            {"role": "user", "content": user_question}
+        )
+        st.session_state.taza_messages.append(
+            {"role": "assistant", "content": taza_reply(user_question)}
+        )
+        st.rerun()
+
+    # ---------- Эко-тапсырма ----------
+    st.markdown("### 🌱 Бүгінгі эко-тапсырма")
+    st.write("Бір пластик бөтелкені шайып, қайта өңдеуге дайындаңыз.")
+
+    if st.session_state.taza_quest_done:
+        st.success("Тапсырма орындалды! Сізге +5 Eco Points қосылды 🎉")
+    elif st.button("✅ Тапсырманы орындадым", key="taza_daily_quest"):
+        with connect_db() as con:
+            result = con.execute(
+                "UPDATE users SET points = points + 5 WHERE username = ?",
+                (username,)
+            )
+
+        if result.rowcount > 0:
+            st.session_state.taza_quest_done = True
+            st.success("Жарайсың! Сізге +5 Eco Points қосылды 🐾")
+            st.rerun()
+        else:
+            st.error("Пайдаланушы табылмады. Аккаунтқа қайта кіріп көріңіз.")
 # ---------------- ECO MAP ALMATY ----------------
 
-st.header("🗺️ Eco Map Almaty")
-st.write("Алматыдағы қалдық қабылдау орындарын табыңыз.")
+selected_city = "Алматы"
+
+
+title1 = "Give waste"
+title2 = "a second life."
+subtitle = "Find recycling points in Almaty. Start sorting today."
+footer1 = "01 / ECO MAP"
+footer2 = "A CLEAN CITY IS EVERYONE'S BUSINESS" 
+language_code = str(lang).strip().casefold()
+language_label = str(language).strip().casefold()
+
+if language_code.startswith(("kz", "kk", "kaz", "қазақ")) or language_label.startswith(("kz", "қазақ")):
+    tag = "AI ECOSTATION • АЛМАТЫ"
+    title1 = "Қалдыққа"
+    title2 = "екінші өмір сыйла."
+    subtitle = "Алматыдағы қабылдау орындарын тап. Сұрыптауды бүгіннен баста."
+    footer1 = "01 / ЭКО-КАРТА"
+    footer2 = "ТАЗА ҚАЛА — ОРТАҚ ІС"
+
+elif language_code.startswith(("ru", "rus", "рус")) or language_label.startswith(("ru", "рус")):
+    tag = "AI ECOSTATION • АЛМАТЫ"
+    title1 = "Дай отходам"
+    title2 = "вторую жизнь."
+    subtitle = "Найди пункты приёма отходов в Алматы. Начни сортировать сегодня."
+    footer1 = "01 / ЭКО-КАРТА"
+    footer2 = "ЧИСТЫЙ ГОРОД — ОБЩЕЕ ДЕЛО"
+
+else:
+    tag = "AI ECOSTATION • ALMATY"
+    title1 = "Give waste"
+    title2 = "a second life."
+    subtitle = "Find recycling points in Almaty. Start sorting today."
+    footer1 = "01 / ECO MAP"
+    footer2 = "A CLEAN CITY IS EVERYONE'S BUSINESS"
+
+
+st.markdown(f"""
+<div class="eco-hero">
+    <div class="eco-kicker">{tag}</div>
+    <div class="eco-title">{title1}<br><span>{title2}</span></div>
+    <div class="eco-subtitle">{subtitle}</div>
+    <div class="eco-footer">
+        <span>{footer1}</span>
+        <span>{footer2}</span>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 RECYCLING_POINTS = [
-    {
+{
         "name": "АлатауЭкоВтор — Байзакова",
-        "address": "Байзакова 73/1",
+        "address": "Байзақова 73/1",
+        "lat": 43.258295,
+        "lon": 76.910458,
         "materials": ["Пластик", "Қағаз", "Шыны", "Металл",
                       "Батареялар", "Электроника", "Тетрапак"],
         "note": "Кең көлемдегі сұрыпталатын қалдықтар қабылданады."
-    },
-    {
+},
+{
         "name": "АлатауЭкоВтор — Нуркент",
         "address": "Нуркент 7/1",
+        "lat": 43.263824,
+        "lon": 76.817545,
         "materials": ["Пластик", "Қағаз", "Батареялар", "Электроника"],
         "note": "Алатау ауданындағы қабылдау пункті."
-    },
-    {
+},
+{
         "name": "АлатауЭкоВтор — Розыбакиева",
         "address": "Розыбакиева 247/3",
+        "lat": 43.20402,
+        "lon": 76.89395,
         "materials": ["Пластик", "Қағаз", "Батареялар", "Электроника"],
         "note": "Бостандық ауданындағы қабылдау пункті."
-    },
-    {
+},
+{
         "name": "КазМакТрейд",
         "address": "Ырысты 15а",
+        "lat": 43.267322,
+        "lon": 76.854502,
         "materials": ["Пластик", "Қағаз"],
         "note": "Макулатура мен пластик қабылдайды."
-    },
-    {
+},
+{
         "name": "Voltman — Абая",
         "address": "Абая 138/2",
+        "lat": 43.237866,
+        "lon": 76.885763,
         "materials": ["Аккумуляторлар"],
         "note": "Автомобиль аккумуляторлары. Үй батарейкаларын қабылдайтынын алдын ала нақтылаңыз."
-    },
-    {
+},
+{
         "name": "ПромТехноРесурсKZ",
         "address": "Сейфуллина 284",
+        "lat": 43.2895,
+        "lon": 76.9408,
         "materials": ["Электроника", "Қауіпті қалдықтар"],
         "note": "Электроника мен арнайы қалдықтарды алдын ала өтініммен қабылдайды."
-    }
+}
 ]
 
 
-@st.cache_data(ttl=86400, show_spinner=False)
-def get_points_with_coordinates():
-    geolocator = Nominatim(
-        user_agent="aiecostation_almaty_student_project"
-    )
-    geocode = RateLimiter(
-        geolocator.geocode,
-        min_delay_seconds=1.1,
-        swallow_exceptions=True
-    )
-
+def get_points_with_coordinates(selected_city):
     result_points = []
 
     for point in RECYCLING_POINTS:
-        query = f"{point['address']}, Almaty, Kazakhstan"
-        location = geocode(query, timeout=10)
+        if point.get("city", "Алматы") != selected_city:
+            continue
 
-        new_point = point.copy()
-
-        if location:
-            new_point["lat"] = location.latitude
-            new_point["lon"] = location.longitude
-            result_points.append(new_point)
+        if "lat" in point and "lon" in point:
+            result_points.append(point.copy())
 
     return result_points
 
+    
 
 # AI анықтаған материалды автоматты таңдау
 ai_material = ""
@@ -515,7 +762,7 @@ if result and ai_filter != "Барлығы":
 
 with st.spinner("Алматыдағы пункттердің координаттары анықталуда..."):
     try:
-        points = get_points_with_coordinates()
+        points = get_points_with_coordinates(selected_city)
     except Exception:
         points = []
 
@@ -530,9 +777,12 @@ else:
         if selected_material == "Барлығы"
         or selected_material in point["materials"]
     ]
+    city_centers = {
+    "Алматы": [43.2389, 76.8897],
+}
 
     eco_map = folium.Map(
-        location=[43.2389, 76.8897],
+        location=city_centers[selected_city],
         zoom_start=11,
         control_scale=True
     )
